@@ -42,3 +42,21 @@ GitHub Pages can host the static dashboard, but it cannot receive inbound POST w
 The wheel model currently uses the 53-segment configuration: Leaf 1 = 23, Leaf 2 = 23, Lil Blues = 4, Big Oranges = 2, Huge Reds = 1. The corresponding theoretical probabilities are 43.40%, 43.40%, 7.55%, 3.77%, and 1.89%.
 
 The dashboard compares historical frequencies with theoretical odds. These are descriptive statistics, not a reliable way to predict the next independent spin. It does not promise a winning bet, recommend stakes, or automate wagering.
+
+
+## Inspect the free public tracker (no API key)
+
+The public tracker is client-rendered and the web-readable page view currently exposes the tracker sections but not the actual round rows. To avoid guessing a hidden endpoint or scraping protected data, first inspect only the page's rendered public DOM:
+
+1. Install Python 3.10+ and Playwright:
+   ```bash
+   python -m pip install playwright
+   python -m playwright install chromium
+   ```
+2. Run from the repository root:
+   ```bash
+   python collector/discover_public_tracker.py
+   ```
+3. The script writes `data/public_tracker_inspection.json` with visible page text, public HTML table rows, and likely result elements. It does not sign in, inspect network traffic, or call undocumented APIs.
+
+Once the actual public row markup is confirmed, a DOM-only reader can be added with stable selectors and a visible-page polling interval. If the tracker does not expose round rows in its public DOM, the free page alone is not a usable automated source; use manual JSON import or request the provider's authorized feed. No live data is currently connected.
