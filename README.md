@@ -2,7 +2,7 @@
 
 A read-only Ice Fishing round collector and analysis dashboard. It stores round IDs, settlement timestamps, outcomes, multipliers and raw payloads; shows theoretical odds and observed frequencies; and exports CSV.
 
-## Connect GamblingCounting (intended source)
+## Automatic public live-results collection\n\nThe dashboard now uses the public LynxMetrics Ice Fishing page as a separately labelled secondary source: https://lynxmetrics.com/en/live/ice-fishing. GitHub Actions runs `collector/collect_public_tracker.py` on a 5-minute schedule, parses only visible public round rows from the page HTML, and commits new records to `data/results.json`. The browser dashboard rereads that file every 15 seconds. This is periodic collection, not second-by-second streaming; GitHub scheduled jobs can be delayed, and a change to the public page markup may pause collection. The collector does not sign in, inspect hidden endpoints, or use private APIs.\n\nThe original GamblingCounting feed is not connected. Its records must remain separate unless an authorized feed is configured and identified.\n\n## Connect GamblingCounting (intended source)
 
 GamblingCounting's public Ice Fishing tracker page displays recent rounds and waiting-history statistics, but its page content does not expose a documented public JSON endpoint. GamblingCounting separately advertises a live-data API that sends real-time data to your server by HTTP POST; its published minimum price is €150/month. Contact GamblingCounting and request Ice Fishing round data plus the exact POST payload schema and delivery/authentication options: https://gamblingcounting.com/api
 
@@ -59,4 +59,4 @@ The public tracker is client-rendered and the web-readable page view currently e
    ```
 3. The script writes `data/public_tracker_inspection.json` with visible page text, public HTML table rows, and likely result elements. It does not sign in, inspect network traffic, or call undocumented APIs.
 
-Once the actual public row markup is confirmed, a DOM-only reader can be added with stable selectors and a visible-page polling interval. If the tracker does not expose round rows in its public DOM, the free page alone is not a usable automated source; use manual JSON import or request the provider's authorized feed. No live data is currently connected.
+Once the actual public row markup is confirmed, a DOM-only reader can be added with stable selectors and a visible-page polling interval. If the tracker does not expose round rows in its public DOM, the free page alone is not a usable automated source; use manual JSON import or request the provider's authorized feed. The public LynxMetrics page collector is configured; verify its first successful GitHub Actions run before treating the stored results as populated. The GamblingCounting feed remains unconnected.
