@@ -1,48 +1,44 @@
 # Ice Fishing Observer
 
-A read-only result observer for Evolution Ice Fishing. It stores imported/fetched rounds, displays the wheel's theoretical probabilities, compares those odds with observed historical frequencies, and exports collected results as CSV.
+A read-only Ice Fishing round collector and analysis dashboard. It stores round IDs, settlement timestamps, outcomes, multipliers and raw payloads; shows theoretical odds and observed frequencies; and exports CSV.
 
-## Important data-source requirement
+## Connect GamblingCounting (intended source)
 
-The public GamblingCounting tracker page does not expose its live result data as a documented free JSON endpoint. GamblingCounting advertises a paid real-time API (minimum €150/month at the time this project was prepared). This project does **not** bypass access controls, scrape private endpoints, log into casino accounts, or place bets.
+GamblingCounting's public Ice Fishing tracker page displays recent rounds and waiting-history statistics, but its page content does not expose a documented public JSON endpoint. GamblingCounting separately advertises a live-data API that sends real-time data to your server by HTTP POST; its published minimum price is €150/month. Contact GamblingCounting and request Ice Fishing round data plus the exact POST payload schema and delivery/authentication options: https://gamblingcounting.com/api
 
-To enable automatic collection, configure an authorized JSON feed that you own or are permitted to use. The feed should return either a JSON array or an object containing one of these arrays: `results`, `rounds`, `data`, or `history`. Each record should contain an outcome/result/sector field and preferably a stable roundId/id and timestamp/time. Optional multiplier fields are supported.
+This repository includes an inbound receiver at `POST /webhook`. It accepts JSON round payloads in common wrapper shapes and stores normalized results in `data/results.json`. The exact payload schema must be confirmed with GamblingCounting; do not assume the integration is active until a test POST is received.
 
-## Run locally (PC)
+## Run dashboard and webhook receiver
 
-1. Install Python 3.10 or newer.
-2. Set the authorized feed URL:
-   - Linux/macOS: `export ICE_FISHING_FEED_URL='https://your-authorized-feed/results.json'`
-   - PowerShell: `$env:ICE_FISHING_FEED_URL='https://your-authorized-feed/results.json'`
-3. Optional bearer token: set `ICE_FISHING_FEED_TOKEN` in your environment. Do not commit tokens.
-4. Run: `python collector/collect.py`
-5. Open `index.html` through a local web server, for example `python -m http.server 8000`, then visit `http://localhost:8000`.
+1. Install Python 3.10+ (no third-party packages required).
+2. On your PC, run:
+   ```bash
+   cd icefishing
+   python collector/server.py
+   ```
+3. Open `http://127.0.0.1:8000`. The dashboard reads `/api/results` and refreshes every 15 seconds.
+4. For a remote GamblingCounting POST, deploy this receiver on a public HTTPS server/domain. Set a strong webhook token if GamblingCounting supports a custom header:
+   ```bash
+   export ICE_FISHING_HOST=0.0.0.0
+   export ICE_FISHING_PORT=8000
+   export ICE_FISHING_WEBHOOK_TOKEN='use-a-long-random-secret'
+   python collector/server.py
+   ```
+   Put it behind HTTPS using a reverse proxy. Do not expose the receiver publicly without authentication/rate limiting. If GamblingCounting cannot send a custom header, use a secret webhook URL or reverse-proxy authentication agreed with the provider.
+5. Give GamblingCounting your HTTPS endpoint `https://YOUR-DOMAIN/webhook` and configure its Ice Fishing POST integration. Confirm the actual JSON schema with a test event.
 
-The local collector polls every 15 seconds by default. Override with `ICE_FISHING_INTERVAL=10`. It writes `data/results.json`; the dashboard polls the feed every 15 seconds while open. The dashboard also stores results in browser IndexedDB and supports JSON import and CSV export.
+The receiver preserves raw records, de-duplicates by round ID, and keeps the latest 10,000 records. The dashboard stores a browser-side copy in IndexedDB.
 
-## GitHub Pages + scheduled collection
+## Optional outbound JSON feed collector
 
-1. In repository **Settings → Secrets and variables → Actions**, add:
-   - `ICE_FISHING_FEED_URL` — authorized JSON endpoint.
-   - `ICE_FISHING_FEED_TOKEN` — optional bearer token.
-2. Enable GitHub Actions and grant workflow permission to write repository contents.
-3. Enable GitHub Pages from the `main` branch, root folder.
-4. The workflow runs every five minutes (GitHub scheduled workflow timing is approximate) and updates `data/results.json`. Open the Pages site; it refreshes the data while the page is open.
+If you have another authorized JSON endpoint, set `ICE_FISHING_FEED_URL` and optionally `ICE_FISHING_FEED_TOKEN`, then run `python collector/collect.py`. This is separate from the GamblingCounting webhook integration.
 
-For near-real-time collection, run the local collector continuously on an always-on PC/server. GitHub scheduled workflows are not a 10-second live streaming service.
+## GitHub Pages
 
-## Probability model
+GitHub Pages can host the static dashboard, but it cannot receive inbound POST webhooks or run a persistent Python server. Host `collector/server.py` on an always-on PC/VPS with HTTPS; then set the dashboard data source to your server's public `/api/results` URL (the server must allow browser CORS if the dashboard is on a different domain), or host the dashboard from the same server.
 
-The displayed theoretical model uses the 53-segment wheel composition configured here: Leaf 1 = 23, Leaf 2 = 23, Lil Blues = 4, Big Oranges = 2, Huge Reds = 1. The resulting probabilities are 43.40%, 43.40%, 7.55%, 3.77%, and 1.89%.
+## Probability and prediction limitations
 
-Historical frequency is descriptive, not a reliable next-spin forecast. If spins are independent, previous results do not change the next outcome's odds. This tool does not recommend stakes, promise wins, or automate betting.
+The wheel model currently uses the 53-segment configuration: Leaf 1 = 23, Leaf 2 = 23, Lil Blues = 4, Big Oranges = 2, Huge Reds = 1. The corresponding theoretical probabilities are 43.40%, 43.40%, 7.55%, 3.77%, and 1.89%.
 
-## Feed record example
-
-```json
-{
-  "results": [
-    {"roundId": "round-1001", "timestamp": "2026-12-17T10:00:00Z", "outcome": "Leaf 1", "multiplier": "2x"}
-  ]
-}
-```
+The dashboard compares historical frequencies with theoretical odds. These are descriptive statistics, not a reliable way to predict the next independent spin. It does not promise a winning bet, recommend stakes, or automate wagering.
